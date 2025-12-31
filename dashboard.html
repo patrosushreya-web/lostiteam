@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Dashboard - Campus Lost & Found</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', sans-serif;
+      background: #f4f6f9;
+    }
+    header {
+      background: #007BFF;
+      color: white;
+      padding: 15px 30px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 22px;
+    }
+    header button {
+      background: white;
+      color: #007BFF;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 30px;
+      padding: 30px;
+    }
+    @media (max-width: 768px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+    }
+    .card {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+    .card h3 {
+      margin-top: 0;
+      color: #007BFF;
+    }
+    input[type="text"], textarea, input[type="file"] {
+      width: 100%;
+      padding: 10px;
+      margin: 10px 0 15px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    button {
+      padding: 10px 16px;
+      background: #28a745;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #218838;
+    }
+    video, img.preview {
+      width: 100%;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      max-height: 300px;
+      object-fit: cover;
+    }
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 20px;
+    }
+    .item {
+      background: white;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .item img {
+      width: 100%;
+      height: 150px;
+      object-fit: cover;
+    }
+    .item .meta {
+      padding: 10px;
+    }
+    .item .meta .desc {
+      font-weight: bold;
+    }
+    .item .meta .poster {
+      font-size: 13px;
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Campus Lost & Found</h1>
+    <button onclick="logout()">Logout</button>
+  </header>
+
+  <div class="container">
+    <!-- Upload Section -->
+    <div class="card">
+      <h3>Capture or Upload Item</h3>
+      <video id="cameraStream" autoplay></video>
+      <button onclick="captureSnapshot()">Capture Snapshot</button>
+      <img id="imagePreview" class="preview" />
+      <input type="file" id="fileInput" accept="image/*" />
+      <textarea id="itemDesc" placeholder="Item description..."></textarea>
+      <button onclick="postItem()">Post Item</button>
+    </div>
+
+    <!-- Search & Gallery -->
+    <div class="card">
+      <h3>Search Items</h3>
+      <input type="text" id="searchBox" placeholder="Search by description or poster name..." />
+      <div id="gallery" class="gallery"></div>
+    </div>
+  </div>
+
+  <script>
+    const video = document.getElementById("cameraStream");
+    const imagePreview = document.getElementById("imagePreview");
+    const fileInput = document.getElementById("fileInput");
+    const itemDesc = document.getElementById("itemDesc");
+    const gallery = document.getElementById("gallery");
+    const searchBox = document.getElementById("searchBox");
+
+    let items = JSON.parse(localStorage.getItem("lf_items") || "[]");
+    const user = JSON.parse(localStorage.getItem("lf_user") || "{}");
+
+    navigator.mediaDevices.getUserMedia({ video: true })
+      .then(stream => { video.srcObject = stream; })
+      .catch(err => alert("Camera access denied: " + err));
+
+    function captureSnapshot() {
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext("2d").drawImage(video, 0, 0);
+      imagePreview.src = canvas.toDataURL("image/jpeg");
+    }
+
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => { imagePreview.src = reader.result; };
+      reader.readAsDataURL(file);
+    });
+
+    function postItem() {
+      const desc = itemDesc.value.trim();
+      const img = imagePreview.src;
+      if (!desc || !img) return alert("Please provide description and image.");
+      items.unshift({ image: img, description: desc, poster: user.name });
+      localStorage.setItem("lf_items", JSON.stringify(items));
+      itemDesc.value = "";
+      imagePreview.src = "";
+      fileInput.value = "";
+      renderGallery();
+    }
+
+    function renderGallery(filter = "") {
+      gallery.innerHTML = "";
+      const filtered = items.filter(it =>
+        it.description.toLowerCase().includes(filter) ||
+        it.poster.toLowerCase().includes(filter)
+      );
+      for (const it of filtered) {
+        const div = document.createElement("div");
+        div.className = "item";
+        div.innerHTML = `
+          <img src="${it.image}" />
+          <div class="meta">
+            <div class="desc">${it.description}</div>
+            <div class="poster">Posted by ${it.poster}</div>
+          </div>
+        `;
+        gallery.appendChild(div);
+      }
+    }
+
+    searchBox.addEventListener("input", () => {
+      renderGallery(searchBox.value.trim().toLowerCase());
+    });
+
+    function logout() {
+      localStorage.removeItem("lf_user");
+      window.location.href = "register.html";
+    }
+
+    renderGallery();
+  </script>
+</body>
+</html>
